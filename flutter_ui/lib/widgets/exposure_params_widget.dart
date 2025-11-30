@@ -12,54 +12,32 @@ class ExposureParamsWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.black54,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          // 第一行：ISO、快门、光圈
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _buildParamItem(
-                'ISO',
-                cameraService.isoValue,
-                onTap: () => _showIsoDialog(context),
-              ),
-              _buildParamItem(
-                '快门',
-                cameraService.shutterValue,
-              ),
-              _buildParamItem(
-                '光圈',
-                cameraService.apertureValue,
-                prefix: 'f/',
-              ),
-            ],
+          _buildParamItem(
+            'ISO',
+            cameraService.isoValue,
+            onTap: () => _showIsoDialog(context),
           ),
-          const SizedBox(height: 8),
-          // 第二行：EV、白平衡、对焦
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _buildParamItem(
-                'EV',
-                cameraService.evValue,
-                onTap: () => _showEvDialog(context),
-              ),
-              _buildParamItem(
-                '白平衡',
-                cameraService.wbValue,
-              ),
-              _buildParamItem(
-                '对焦',
-                cameraService.focusValue,
-              ),
-            ],
+          _buildParamItem(
+            'SHUTTER',
+            cameraService.shutterValue,
+          ),
+          _buildParamItem(
+            'APERTURE',
+            cameraService.apertureValue,
+            prefix: 'f ',
+          ),
+          _buildParamItem(
+            'EV',
+            cameraService.evValue,
+            onTap: () => _showEvDialog(context),
+          ),
+          _buildParamItem(
+            'WB',
+            cameraService.wbValue,
           ),
         ],
       ),
@@ -74,38 +52,35 @@ class ExposureParamsWidget extends StatelessWidget {
   }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: onTap != null ? Colors.white12 : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-              ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ValueListenableBuilder<String>(
+            valueListenable: valueNotifier,
+            builder: (context, value, child) {
+              return Text(
+                '$prefix$value',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w300,
+                  letterSpacing: 0.5,
+                  height: 1.2,
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.6),
+              fontSize: 10,
+              fontWeight: FontWeight.w300,
+              letterSpacing: 0.8,
             ),
-            const SizedBox(height: 4),
-            ValueListenableBuilder<String>(
-              valueListenable: valueNotifier,
-              builder: (context, value, child) {
-                return Text(
-                  '$prefix$value',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -117,34 +92,95 @@ class ExposureParamsWidget extends StatelessWidget {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('ISO设置'),
-        content: ValueListenableBuilder<String>(
-          valueListenable: cameraService.isoValue,
-          builder: (context, currentIso, child) {
-            return ValueListenableBuilder<String>(
-              valueListenable: cameraService.availableIso,
-              builder: (context, availableIsos, child) {
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('当前ISO: $currentIso'),
-                    const SizedBox(height: 8),
-                    Text('可用ISO: $availableIsos'),
-                  ],
-                );
-              },
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('确定'),
+      barrierColor: Colors.black.withOpacity(0.85),
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.all(32),
+          decoration: const BoxDecoration(
+            color: Colors.black,
           ),
-        ],
+          child: ValueListenableBuilder<String>(
+            valueListenable: cameraService.isoValue,
+            builder: (context, currentIso, child) {
+              return ValueListenableBuilder<String>(
+                valueListenable: cameraService.availableIso,
+                builder: (context, availableIsos, child) {
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'ISO 设置',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w300,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      _buildDialogRow('当前值', currentIso),
+                      const SizedBox(height: 12),
+                      _buildDialogRow('可用值', availableIsos),
+                      const SizedBox(height: 24),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: GestureDetector(
+                          onTap: () => Navigator.pop(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 10,
+                            ),
+                            child: const Text(
+                              '确定',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w300,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
+        ),
       ),
+    );
+  }
+
+  Widget _buildDialogRow(String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$label: ',
+          style: TextStyle(
+            color: Colors.white.withOpacity(0.6),
+            fontSize: 13,
+            fontWeight: FontWeight.w300,
+            letterSpacing: 0.3,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w300,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -153,43 +189,116 @@ class ExposureParamsWidget extends StatelessWidget {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('曝光补偿'),
-        content: StatefulBuilder(
-          builder: (context, setState) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('当前值: ${currentEv.toStringAsFixed(1)}'),
-                Slider(
-                  value: currentEv,
-                  min: -3.0,
-                  max: 3.0,
-                  divisions: 60,
-                  label: currentEv.toStringAsFixed(1),
-                  onChanged: (value) {
-                    setState(() {
-                      currentEv = value;
-                    });
-                  },
-                ),
-              ],
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
+      barrierColor: Colors.black.withOpacity(0.85),
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.all(32),
+          decoration: const BoxDecoration(
+            color: Colors.black,
           ),
-          TextButton(
-            onPressed: () {
-              cameraService.setExposureCompensation(currentEv);
-              Navigator.pop(context);
+          child: StatefulBuilder(
+            builder: (context, setState) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    '曝光补偿',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w300,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    currentEv.toStringAsFixed(1),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 32,
+                      fontWeight: FontWeight.w200,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SliderTheme(
+                    data: SliderThemeData(
+                      trackHeight: 1,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 6,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 16,
+                      ),
+                      activeTrackColor: Colors.white,
+                      inactiveTrackColor: Colors.white.withOpacity(0.2),
+                      thumbColor: Colors.white,
+                      overlayColor: Colors.white.withOpacity(0.2),
+                    ),
+                    child: Slider(
+                      value: currentEv,
+                      min: -3.0,
+                      max: 3.0,
+                      divisions: 60,
+                      onChanged: (value) {
+                        setState(() {
+                          currentEv = value;
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 10,
+                          ),
+                          child: Text(
+                            '取消',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.6),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w300,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 20),
+                      GestureDetector(
+                        onTap: () {
+                          cameraService.setExposureCompensation(currentEv);
+                          Navigator.pop(context);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 10,
+                          ),
+                          child: const Text(
+                            '确定',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w300,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
             },
-            child: const Text('确定'),
           ),
-        ],
+        ),
       ),
     );
   }
