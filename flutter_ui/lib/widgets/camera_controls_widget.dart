@@ -15,46 +15,49 @@ class CameraControlsWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // 占位符（左侧）
-          const SizedBox(width: 48),
-          const Spacer(),
+          // 左侧按钮（灰色）
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.grey.withOpacity(0.3),
+            ),
+          ),
           
-          // 拍摄按钮
+          const SizedBox(width: 80),
+          
+          // 拍摄按钮（白色）
           GestureDetector(
             onTap: shotEnabled ? onShot : null,
             child: Container(
-              width: 80,
-              height: 80,
+              width: 72,
+              height: 72,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white,
-                  width: 4,
-                ),
-                color: shotEnabled ? Colors.white24 : Colors.grey.withOpacity(0.3),
-              ),
-              child: Center(
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: shotEnabled ? Colors.white : Colors.grey,
+                color: shotEnabled 
+                    ? Colors.white 
+                    : Colors.white.withOpacity(0.3),
+                boxShadow: shotEnabled ? [
+                  BoxShadow(
+                    color: Colors.white.withOpacity(0.3),
+                    blurRadius: 16,
+                    spreadRadius: 2,
                   ),
-                ),
+                ] : null,
               ),
             ),
           ),
 
-          const Spacer(),
+          const SizedBox(width: 80),
 
-          // 占位符（右侧）- 可以放自拍定时器
-          const SizedBox(width: 48),
+          // 右侧占位符
+          const SizedBox(width: 56),
         ],
       ),
     );

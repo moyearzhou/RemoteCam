@@ -122,37 +122,41 @@ class _CameraRemoteScreenState extends State<CameraRemoteScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.black,
       body: Stack(
         children: [
-          // 实时预览画面
-          LiveViewWidget(cameraService: _cameraService),
+          // 实时预览画面 - 无边框
+          Positioned.fill(
+            child: LiveViewWidget(cameraService: _cameraService),
+          ),
 
-          // 顶部工具栏
+          // 顶部工具栏 - 精致图标
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: SafeArea(
               child: Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    IconButton(
-                      icon: const Icon(Icons.more_vert, color: Colors.white),
-                      onPressed: _openSettings,
-                    ),
+                    _buildTopIcon(Icons.bluetooth_outlined),
+                    _buildTopIcon(Icons.aspect_ratio_outlined),
+                    _buildTopIcon(Icons.settings_outlined),
+                    _buildTopIcon(Icons.auto_fix_high_outlined),
+                    _buildTopIcon(Icons.more_horiz, onTap: _openSettings),
                   ],
                 ),
               ),
             ),
           ),
 
-          // 曝光参数显示区域
+          // 曝光参数显示区域 - 底部横向排列
           Positioned(
             left: 0,
             right: 0,
-            bottom: 120,
+            bottom: 100,
             child: ExposureParamsWidget(cameraService: _cameraService),
           ),
 
@@ -176,15 +180,27 @@ class _CameraRemoteScreenState extends State<CameraRemoteScreen> {
           if (_isConnecting)
             Container(
               color: Colors.black87,
-              child: const Center(
+              child: Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text(
+                    SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.5,
+                        color: Colors.white.withOpacity(0.8),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
                       '正在连接相机...',
-                      style: TextStyle(color: Colors.white, fontSize: 16),
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w300,
+                        letterSpacing: 0.5,
+                      ),
                     ),
                   ],
                 ),
@@ -198,6 +214,23 @@ class _CameraRemoteScreenState extends State<CameraRemoteScreen> {
               onWifiSettings: _openWifiSettings,
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTopIcon(IconData icon, {VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Expanded(
+        child: Container(
+          width: 40,
+          height: 40,
+          child: Icon(
+            icon,
+            color: Colors.white.withOpacity(0.9),
+            size: 20,
+          ),
+        ),
       ),
     );
   }
