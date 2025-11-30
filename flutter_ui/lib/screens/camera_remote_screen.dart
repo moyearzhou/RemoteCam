@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/camera_service.dart';
 import '../widgets/live_view_widget.dart';
@@ -33,16 +34,36 @@ class _CameraRemoteScreenState extends State<CameraRemoteScreen> {
 
     try {
       await _cameraService.connect();
+      
+      // 连接成功后启动实时预览
+      await _cameraService.startLiveView();
+
+      // 连接成功后立即获取曝光参数
+      await _cameraService.fetchExposureParams();
+      
       setState(() {
         _isConnecting = false;
         _shotEnabled = true;
       });
+      
+      // 启动定期更新曝光参数（每2秒更新一次）
+      _startPeriodicUpdate();
     } catch (e) {
       setState(() {
         _isConnecting = false;
         _showConnectionError = true;
       });
     }
+  }
+  
+  Timer? _updateTimer;
+  
+  void _startPeriodicUpdate() {
+    // _updateTimer?.cancel();
+    // _updateTimer = Timer.periodic(const Duration(seconds: 2), (timer) {
+    //   // 定期获取曝光参数
+    //   _cameraService.fetchExposureParams();
+    // });
   }
 
   void _setupListeners() {
@@ -93,6 +114,7 @@ class _CameraRemoteScreenState extends State<CameraRemoteScreen> {
 
   @override
   void dispose() {
+    _updateTimer?.cancel();
     _cameraService.dispose();
     super.dispose();
   }
