@@ -2,68 +2,47 @@ package com.praetoriandroid.cameraremote.app
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.view.View
-import android.widget.Button
-import android.widget.ImageButton
-import android.widget.LinearLayout
-import android.widget.SeekBar
-import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
-import androidx.lifecycle.ViewModelProvider
 import com.example.remote_app.MyLogger
-import com.example.remote_app.R
-import com.example.remote_app.Tracker
-import com.example.remote_app.databinding.ActivityMainBinding
-import com.example.remote_app.databinding.LayoutParamAdjustBinding
+import com.praetoriandroid.cameraremote.LiveViewFetcher
 import com.praetoriandroid.cameraremote.app.Rpc.ConnectionListener
 import com.praetoriandroid.cameraremote.app.Rpc.ResponseHandler
-import com.praetoriandroid.cameraremote.app.preferences.SettingsActivity
-import com.praetoriandroid.cameraremote.rpc.ActZoomResponse
+import com.praetoriandroid.cameraremote.rpc.ActTakePictureRequest
+import com.praetoriandroid.cameraremote.rpc.ActTakePictureResponse
 import com.praetoriandroid.cameraremote.rpc.SetSelfTimerRequest
 import com.praetoriandroid.cameraremote.rpc.SimpleResponse
-import com.praetoriandroid.cameraremote.rpc.ZoomRequest
-import com.praetoriandroid.widget.RadialSelector.OnValueSelectedListener
+import com.praetoriandroid.cameraremote.rpc.basic.*
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.androidannotations.annotations.Click
-import org.androidannotations.annotations.UiThread
 
-class MainActivity : BaseActivity(), ConnectionListener {
+class MainActivity : FlutterActivity(), ConnectionListener {
 
-    private val TAG = "Rpc"
+    private val TAG = "MainActivity"
+    private val CHANNEL = "com.example.remote_app/camera"
 
     private val UPDATE_INTERVAL: Long = 1000 // 1秒钟
 
-    lateinit var liveView: LiveView
-    lateinit var shot: ImageButton
-    lateinit var progress: View
-    lateinit var connectionErrorDialog: View
-    lateinit var progressLabel: TextView
-    lateinit var selfTimer: SelfTimerSelector
-
-    private lateinit var viewModel: MainViewModel
-    private val mBinding by lazy {
-        ActivityMainBinding.inflate(layoutInflater)
-    }
+    private val viewModel: MainViewModel by lazy { MainViewModel() }
+    private lateinit var methodChannel: MethodChannel
 
     private val handler by lazy {
         Handler(Looper.getMainLooper())
     }
     private lateinit var updateTask: Runnable
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(mBinding.root)
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
 
-        viewModel = ViewModelProvider(this, ViewModelProvider.NewInstanceFactory()).get(MainViewModel::class.java)
+        methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
 
-        initView()
+        setupMethodChannel()
         initListener()
 
         updateTask = object : Runnable {
@@ -71,7 +50,6 @@ class MainActivity : BaseActivity(), ConnectionListener {
                 if (viewModel.cameraViewActive && viewModel.cameraPramsInstantFetch) {
                     viewModel.fetchExposureParam()
                 }
-
                 handler.postDelayed(this, UPDATE_INTERVAL)
             }
         }
@@ -81,286 +59,330 @@ class MainActivity : BaseActivity(), ConnectionListener {
         viewModel.initRPC()
     }
 
+    private fun setupMethodChannel() {
+        methodChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "connect" -> {
+                    handleConnect(result)
+                }
+                "takeShot" -> {
+                    handleTakeShot(result)
+                }
+                "startLiveView" -> {
+                    handleStartLiveView(result)
+                }
+                "stopLiveView" -> {
+                    handleStopLiveView(result)
+                }
+                "setSelfTimer" -> {
+                    val seconds = call.argument<Int>("seconds") ?: 0
+                    handleSetSelfTimer(seconds, result)
+                }
+                "fetchExposureParams" -> {
+                    handleFetchExposureParams(result)
+                }
+                "fetchAvailableIso" -> {
+                    handleFetchAvailableIso(result)
+                }
+                "setExposureCompensation" -> {
+                    val value = call.argument<Double>("value")?.toFloat() ?: 0f
+                    handleSetExposureCompensation(value, result)
+                }
+                "openWifiSettings" -> {
+                    handleOpenWifiSettings(result)
+                }
+                else -> {
+                    result.notImplemented()
+                }
+            }
+        }
+    }
+
+    private fun handleConnect(result: MethodChannel.Result) {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                viewModel.rpc.registerInitCallback(this@MainActivity)
+                viewModel.rpc.connect()
+                handler.post {
+                    result.success(true)
+                }
+            } catch (e: Exception) {
+                handler.post {
+                    result.error("CONNECT_ERROR", e.message, null)
+                }
+            }
+        }
+    }
+
+    private fun handleTakeShot(result: MethodChannel.Result) {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                viewModel.rpc.sendRequest(
+                    ActTakePictureRequest(),
+                    "TakeShot",
+                    object : ResponseHandler<ActTakePictureResponse> {
+                        override fun onSuccess(response: ActTakePictureResponse) {
+                            handler.post {
+                                result.success(true)
+                            }
+                        }
+
+                        override fun onFail(e: Throwable) {
+                            handler.post {
+                                result.error("SHOT_ERROR", e.message, null)
+                            }
+                        }
+                    })
+            } catch (e: Exception) {
+                handler.post {
+                    result.error("SHOT_ERROR", e.message, null)
+                }
+            }
+        }
+    }
+
+    private fun handleStartLiveView(result: MethodChannel.Result) {
+        startLiveViewStream()
+        handler.post {
+            result.success(true)
+        }
+    }
+
+    private fun handleStopLiveView(result: MethodChannel.Result) {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                viewModel.rpc.stopLiveView()
+                handler.post {
+                    result.success(true)
+                }
+            } catch (e: Exception) {
+                handler.post {
+                    result.error("STOP_LIVEVIEW_ERROR", e.message, null)
+                }
+            }
+        }
+    }
+
+    private fun handleSetSelfTimer(seconds: Int, result: MethodChannel.Result) {
+        viewModel.rpc.sendRequest(
+            SetSelfTimerRequest(seconds),
+            "SelfTimer",
+            object : ResponseHandler<SimpleResponse> {
+                override fun onSuccess(response: SimpleResponse) {
+                    handler.post {
+                        result.success(true)
+                    }
+                }
+
+                override fun onFail(e: Throwable) {
+                    handler.post {
+                        result.error("TIMER_ERROR", e.message, null)
+                    }
+                }
+            })
+    }
+
+    private fun handleFetchExposureParams(result: MethodChannel.Result) {
+        viewModel.fetchExposureParam()
+        result.success(true)
+    }
+
+    private fun handleFetchAvailableIso(result: MethodChannel.Result) {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                viewModel.rpc.sendRequest(
+                    GetAvailableIsoRequest(),
+                    "AvailableIso",
+                    object : ResponseHandler<AvailableIsoResponse> {
+                        override fun onSuccess(response: AvailableIsoResponse) {
+                            handler.post {
+                                result.success(response.value)
+                            }
+                        }
+
+                        override fun onFail(e: Throwable) {
+                            handler.post {
+                                result.error("ISO_ERROR", e.message, null)
+                            }
+                        }
+                    })
+            } catch (e: Exception) {
+                handler.post {
+                    result.error("ISO_ERROR", e.message, null)
+                }
+            }
+        }
+    }
+
+    private fun handleSetExposureCompensation(value: Float, result: MethodChannel.Result) {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                viewModel.rpc.sendRequest(
+                    SetExposureCompensationRequest(value),
+                    "SetEV",
+                    object : ResponseHandler<SetExposureCompensationResponse> {
+                        override fun onSuccess(response: SetExposureCompensationResponse) {
+                            handler.post {
+                                result.success(true)
+                            }
+                        }
+
+                        override fun onFail(e: Throwable) {
+                            handler.post {
+                                result.error("EV_ERROR", e.message, null)
+                            }
+                        }
+                    })
+            } catch (e: Exception) {
+                handler.post {
+                    result.error("EV_ERROR", e.message, null)
+                }
+            }
+        }
+    }
+
+    private fun handleOpenWifiSettings(result: MethodChannel.Result) {
+        try {
+            val intent = Intent(Settings.ACTION_WIFI_SETTINGS)
+            startActivity(intent)
+            result.success(true)
+        } catch (e: ActivityNotFoundException) {
+            result.error("WIFI_ERROR", "无法打开WiFi设置", null)
+        }
+    }
+
     private fun initListener() {
-        viewModel.showProgress.observe(this) { isShow ->
-            if (isShow!!) {
-                showProgress()
-            } else {
-                dismissProgress()
+        viewModel.isoValue.observeForever {
+            handler.post {
+                methodChannel.invokeMethod("onIsoChanged", it)
             }
         }
 
-        viewModel.showErrorDialog.observe(this) { isShow ->
-            if (isShow!!) {
-                showConnectionErrorDialog()
-            } else {
-                dismissConnectionErrorDialog()
+        viewModel.shutterValue.observeForever {
+            handler.post {
+                methodChannel.invokeMethod("onShutterSpeedChanged", it)
             }
         }
 
-        viewModel.shotButtonStatus.observe(this) { isShow ->
-            shot.isEnabled = isShow!!
-        }
-
-        viewModel.isoValue.observe(this) {
-            // todo 保证iso显示正确
-//            if (it < 0) {
-//                mBinding.layoutExposures.findViewById<TextView>(R.id.txt_iso).text = "-"
-//                return@observe
-//            }
-
-            // todo 确保iso是可用的
-            mBinding.layoutExposures.findViewById<TextView>(R.id.txt_iso).text = it.toString()
-        }
-
-        viewModel.shutterValue.observe(this) {
-
-            // todo 确保是可用的
-            mBinding.layoutExposures.findViewById<TextView>(R.id.txt_shutter).text = it.toString()
-        }
-
-        viewModel.apertureValue.observe(this) {
-            // todo 确保是可用的
-            mBinding.layoutExposures.findViewById<TextView>(R.id.txt_aperture).text = "f $it"
-        }
-
-        viewModel.evValue.observe(this) {
-            // todo 确保是可用的
-            mBinding.layoutExposures.findViewById<TextView>(R.id.txt_ev).text = it.toString()
-        }
-
-        viewModel.wbValue.observe(this) {
-            // todo 确保是可用的
-            // todo 考虑其他色温模式
-            if (it.colorTemperature > 0) {
-                mBinding.layoutExposures.findViewById<TextView>(R.id.txt_white_balance).text = it.colorTemperature.toString()
-            } else {
-                mBinding.layoutExposures.findViewById<TextView>(R.id.txt_white_balance).text = it.whiteBalanceMode
+        viewModel.apertureValue.observeForever {
+            handler.post {
+                methodChannel.invokeMethod("onApertureChanged", it)
             }
-
         }
 
-        viewModel.focusValue.observe(this) {
-            // todo 确保是可用的
-            mBinding.layoutExposures.findViewById<TextView>(R.id.txt_focus).text = it.toString()
+        viewModel.evValue.observeForever {
+            handler.post {
+                methodChannel.invokeMethod("onEvChanged", it)
+            }
         }
 
+        viewModel.wbValue.observeForever { wb ->
+            handler.post {
+                val wbText = if (wb.colorTemperature > 0) {
+                    wb.colorTemperature.toString()
+                } else {
+                    wb.whiteBalanceMode
+                }
+                methodChannel.invokeMethod("onWhiteBalanceChanged", wbText)
+            }
+        }
+
+        viewModel.focusValue.observeForever {
+            handler.post {
+                methodChannel.invokeMethod("onFocusModeChanged", it)
+            }
+        }
     }
 
-    private fun initView() {
-        liveView = findViewById(R.id.liveView)
-        shot = findViewById(R.id.shot)
-        progress = findViewById(R.id.progress)
-        connectionErrorDialog = findViewById(R.id.connection_error_dialog)
-        progressLabel = findViewById(R.id.progress_label)
-        selfTimer = findViewById(R.id.self_timer)
-
-        shot.setOnClickListener { view: View? -> shotClicked() }
-        progressLabel.setText(R.string.connection_label)
-        selfTimer.setOnValueSelectedListener(OnValueSelectedListener { timer: Int ->
-            onSelfTimerSelected(
-                timer
-            )
-        })
-
-        findViewById<ImageButton>(R.id.btn_more).setOnClickListener {
-//            showCameraInfoDialog()
-            launchToSettings()
+    override fun onConnected() {
+        handler.post {
+            methodChannel.invokeMethod("onConnectionStatusChanged", true)
+            showToast("连接成功")
         }
+        viewModel.onConnected()
+        
+        // 自动开始实时预览（直接启动原生的实时预览）
+        startLiveViewStream()
+    }
+    
+    private var frameCount = 0
+    private var errorCount = 0
+    
+    private fun startLiveViewStream() {
+        frameCount = 0
+        errorCount = 0
+        MyLogger.d("Starting live view stream...")
 
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                viewModel.rpc.startLiveView(object : Rpc.LiveViewCallback {
+                    override fun onNextFrame(frame: LiveViewFetcher.Frame) {
+                        frameCount++
+                        errorCount = 0 // 重置错误计数
+                        
+                        // 每30帧打印一次日志
+                        if (frameCount % 30 == 0) {
+                            MyLogger.d("Received frame #$frameCount, size: ${frame.size}")
+                        }
+                        
+                        // 确保在主线程发送帧数据到 Flutter
+                        handler.post {
+                            try {
+                                // 发送帧数据到 Flutter (注意：这里发送的是完整的 buffer)
+                                val frameData = frame.buffer.copyOf(frame.size)
+                                methodChannel.invokeMethod("onLiveViewFrame", frameData)
+                            } catch (e: Exception) {
+                                MyLogger.e("Error sending frame to Flutter: $e")
+                            }
+                        }
+                    }
 
-        findViewById<LinearLayout>(R.id.lv_iso_setter).setOnClickListener {
-            showIsoParamAdjuster()
+                    override fun onError(e: Throwable) {
+                        errorCount++
+                        MyLogger.e("Live view error #$errorCount: $e")
+                        
+                        // 如果错误次数过多（超过10次），才停止实时预览
+                        if (errorCount > 10) {
+                            MyLogger.e("Too many errors, stopping live view")
+                            viewModel.rpc.stopLiveView()
+                            handler.post {
+                                showToast("实时预览出错，请重新连接")
+                            }
+                        } else {
+                            // 少量错误不停止，继续尝试（ParseException 可能是偶发的）
+                            MyLogger.d("Continuing despite error...")
+                        }
+                    }
+                })
+            } catch (e: Exception) {
+                MyLogger.e("Failed to start live view: $e")
+                e.printStackTrace()
+            }
         }
-
-
-        findViewById<LinearLayout>(R.id.lv_ev_setter).setOnClickListener {
-            showEvAdjuster()
-        }
-
-        findViewById<Button>(R.id.btn_reconnect).setOnClickListener {
-            reconnectClicked()
-        }
-
-        findViewById<Button>(R.id.btn_wifi_settings).setOnClickListener {
-            wiFiSettingsClicked()
-        }
-
     }
 
-    private fun showEvAdjuster() {
-        val binding = LayoutParamAdjustBinding.inflate(layoutInflater)
-
-        binding.txtValue.text = viewModel.evValue.value
-
-        binding.seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                binding.txtValue.text = progress.toString()
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {
-            }
-
-        })
-
-        val builder = AlertDialog.Builder(this)
-        builder
-            .setTitle("曝光补偿")
-            .setView(binding.root)
-            .setPositiveButton("确定"
-            ) { dialog, which ->
-
-                viewModel.setEv(evValue = 0.3f)
-            }
-            .show()
-    }
-
-    private fun showIsoParamAdjuster() {
-        viewModel.fetchAvailableIso()
-
-        val msg = "当前ISO：${viewModel.isoValue.value} \n" +
-                "可用ISO：${viewModel.availableIso.value}\n"
-        val builder = AlertDialog.Builder(this)
-        builder.setMessage(msg)
-            .setPositiveButton("确定", null)
-            .show()
-
-    }
-
-    private fun showCameraInfoDialog() {
-        val msg = "设备ip：\n" +
-                "光圈：\n"
-        val builder = AlertDialog.Builder(this)
-        builder.setMessage(msg)
-            .setPositiveButton("确定", null)
-            .show()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        MyLogger.d("==========onStart==========")
-        viewModel.rpc.registerInitCallback(this)
+    override fun onConnectionFailed(e: Throwable) {
+        handler.post {
+            methodChannel.invokeMethod("onConnectionStatusChanged", false)
+        }
+        viewModel.onConnectionFailed(e)
     }
 
     override fun onStop() {
         super.onStop()
         viewModel.stopPause(this)
-
         viewModel.cameraViewActive = false
     }
 
-    private fun shotClicked() {
-        // 关闭拍摄按钮
-        viewModel.shotButtonStatus.postValue(false)
-        // 开始拍摄
-        viewModel.takeShot()
-    }
-
-    override fun onConnected() {
-        showToast("连接成功")
-
-        viewModel.onConnected()
-
-        // 开始实时画面传输预览
-        viewModel.startLiveView(liveView)
-
-    }
-
-    override fun onConnectionFailed(e: Throwable) {
-        viewModel.onConnectionFailed(e)
-    }
-
-    @Click
-    fun wiFiSettingsClicked() {
-        viewModel.showErrorDialog.postValue(false)
-        try {
-            val intent = Intent(Settings.ACTION_WIFI_SETTINGS)
-            startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            viewModel.showErrorDialog.postValue(false)
-            showToast(this.getString(R.string.error_no_wi_fi_settings_activity))
-        }
-    }
-
-    @Click
-    fun reconnectClicked() {
-        dismissConnectionErrorDialog()
-        showProgress()
-
-        viewModel.initRPC()
-    }
-
-    fun showProgress() {
-        progress.visibility = View.VISIBLE
-    }
-
-    fun dismissProgress() {
-        progress.visibility = View.GONE
-    }
-
-    fun showConnectionErrorDialog() {
-        connectionErrorDialog.visibility = View.VISIBLE
-    }
-
-    fun dismissConnectionErrorDialog() {
-        connectionErrorDialog.visibility = View.INVISIBLE
-    }
-
-    @Click
-    fun zoomClicked() {
-        Toast.makeText(this, "zoom", Toast.LENGTH_SHORT).show()
-
-        CoroutineScope(Dispatchers.IO).launch {
-            viewModel.rpc.sendRequest(
-                ZoomRequest(),
-                "zoom",
-                object : ResponseHandler<ActZoomResponse> {
-                    override fun onSuccess(response: ActZoomResponse) {
-                        showToast("zoom成功")
-                    }
-
-                    override fun onFail(e: Throwable) {
-                        showToast("zoom失败: $e")
-                        e.printStackTrace()
-                    }
-                })
-        }
-
-    }
-
-    private fun onSelfTimerSelected(timerValue: Int) {
-        viewModel.rpc.sendRequest(
-            SetSelfTimerRequest(timerValue),
-            selfTimer,
-            object : ResponseHandler<SimpleResponse> {
-                override fun onSuccess(response: SimpleResponse) {
-                    showToast("Self timer was set to $timerValue")
-                }
-
-                override fun onFail(e: Throwable) {
-                    showToast("Failed to set self timer")
-                    e.printStackTrace()
-                }
-            })
-    }
-
     private fun showToast(msg: String) {
-        // 使用 Handler 将结果返回到主线程
-        Handler(Looper.getMainLooper()).post { // 更新 UI
+        handler.post {
             Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        handler.removeCallbacks(updateTask)
         MyLogger.e("=================应用被杀死")
-    }
-
-    private fun launchToSettings() {
-        val intent = Intent(this, SettingsActivity::class.java)
-        startActivity(intent)
     }
 }

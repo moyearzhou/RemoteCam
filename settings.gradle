@@ -2,3 +2,10 @@ include ':sony-camera-remote-lib', ':command-line-tool'
 include ':remote-app'
 include ':widgetview'
 include ':graph-process'
+
+// Flutter module
+setBinding(new Binding([gradle: this]))
+evaluate(new File(
+  settingsDir,
+  'flutter_ui/.android/include_flutter.groovy'
+))
