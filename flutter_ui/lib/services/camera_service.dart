@@ -7,6 +7,9 @@ import 'package:sony_camera_remote/utils/my_logger.dart';
 class CameraService {
   final _api = CameraRemoteApi();
   
+  // 暴露 API 供外部使用
+  CameraRemoteApi get api => _api;
+  
   final ValueNotifier<bool> connectionStatus = ValueNotifier<bool>(false);
   final ValueNotifier<Uint8List?> liveViewFrame = ValueNotifier<Uint8List?>(null);
   
@@ -18,7 +21,7 @@ class CameraService {
   final ValueNotifier<String> wbValue = ValueNotifier<String>('-');
   final ValueNotifier<String> focusValue = ValueNotifier<String>('-');
 
-  final ValueNotifier<String> availableIso = ValueNotifier<String>('');
+  final ValueNotifier<List<String>> availableIso = ValueNotifier([]);
   final ValueNotifier<List<String>> availableEVs = ValueNotifier([]);
   final ValueNotifier<List<String>> availableApertures = ValueNotifier([]);
   final ValueNotifier<List<String>> availableShutterSpeeds = ValueNotifier([]);
@@ -248,7 +251,7 @@ class CameraService {
   Future<void> fetchAvailableIso() async {
     try {
       final isoList = await _api.getAvailableIsoSpeedRate();
-      availableIso.value = isoList.join(', ');
+      availableIso.value = isoList;
       debugLog('fetchAvailableIso: $isoList');
     } catch (e) {
       debugPrint('fetchAvailableIso error: $e');
