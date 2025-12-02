@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:sony_camera_remote/sony_camera_remote.dart';
+import 'package:app_settings/app_settings.dart';
 
 /// 相机服务 - 使用纯 Dart 实现
 class CameraService {
@@ -200,9 +201,18 @@ class CameraService {
 
   /// 打开WiFi设置
   Future<void> openWifiSettings() async {
-    // 纯 Dart 实现无法直接打开系统设置
-    // 需要使用 url_launcher 包或保留 Platform Channel
-    throw UnimplementedError('WiFi settings requires platform-specific code');
+    try {
+      await AppSettings.openAppSettingsPanel(AppSettingsPanelType.wifi);
+    } catch (e) {
+      debugPrint('Open WiFi settings error: $e');
+      // 如果打开WiFi设置失败，尝试打开通用设置页面
+      try {
+        await AppSettings.openAppSettings();
+      } catch (e2) {
+        debugPrint('Open app settings error: $e2');
+        rethrow;
+      }
+    }
   }
 
   void dispose() {
