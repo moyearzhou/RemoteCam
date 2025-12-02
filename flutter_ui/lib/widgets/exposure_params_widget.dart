@@ -50,37 +50,43 @@ class ExposureParamsWidget extends StatelessWidget {
     String prefix = '',
     VoidCallback? onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ValueListenableBuilder<String>(
-            valueListenable: valueNotifier,
-            builder: (context, value, child) {
-              return Text(
-                '$prefix$value',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ValueListenableBuilder<String>(
+                valueListenable: valueNotifier,
+                builder: (context, value, child) {
+                  return Text(
+                    '$prefix$value',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w300,
+                      letterSpacing: 0.5,
+                      height: 1.2,
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.6),
+                  fontSize: 10,
                   fontWeight: FontWeight.w300,
-                  letterSpacing: 0.5,
-                  height: 1.2,
+                  letterSpacing: 0.8,
                 ),
-              );
-            },
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
-              fontSize: 10,
-              fontWeight: FontWeight.w300,
-              letterSpacing: 0.8,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
