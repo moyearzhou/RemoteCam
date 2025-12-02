@@ -172,6 +172,9 @@ class _CameraRemoteScreenState extends State<CameraRemoteScreen> {
                 onSelfTimerChanged: (value) {
                   _cameraService.setSelfTimer(value);
                 },
+                onOpenCamGallery: (value) {
+                  _openCameraGallery();
+                },
               ),
             ),
           ),
@@ -233,6 +236,14 @@ class _CameraRemoteScreenState extends State<CameraRemoteScreen> {
         ),
       ),
     );
+  }
+
+  void _openCameraGallery() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('打开相册功能暂未实现')),
+    );
+
+    // _cameraService.fetchAvailableIso();
   }
 }
 

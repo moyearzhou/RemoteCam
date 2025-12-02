@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:sony_camera_remote/utils/my_logger.dart';
+
 /// 相机帧数据
 class CameraFrame {
   final Uint8List data;
@@ -42,17 +44,57 @@ typedef ExposureCompensationParameter = CameraParameter<int>;
 
 /// 白平衡
 class WhiteBalance {
-  final String mode;
-  final int colorTemperature;
+  final String? whiteBalanceMode;
+  final int? colorTemperature;
 
-  WhiteBalance(this.mode, this.colorTemperature);
+  final List<int>? colorTemperatureRange;
+
+  WhiteBalance({this.whiteBalanceMode, this.colorTemperature,this.colorTemperatureRange});
 
   @override
   String toString() {
-    if (colorTemperature > 0) {
-      return '$colorTemperature K';
+    return 'WhiteBalance{colorTemperature: $colorTemperature, whiteBalanceMode: $whiteBalanceMode, colorTemperatureRange: $colorTemperatureRange}';
+  }
+
+  factory WhiteBalance.fromJson(dynamic json) {
+    if (json == null) {
+      return WhiteBalance();
     }
-    return mode;
+
+    // debugLog("whiteBalanceJson: $json");
+
+    var colorTemperature = -1;
+    var whiteBalanceMode = "Unknown";
+    var colorTemperatureRange = <int>[];
+
+    try {
+      colorTemperature = json['colorTemperature'] ?? -1;
+      whiteBalanceMode = json['whiteBalanceMode'];
+      var range = json['colorTemperatureRange'] ?? [];
+
+      if (range is List && range.length > 1) {
+        for (var i = 0; i < range.length; i++) {
+          final value = range[i];
+          if (value is String) {
+             final convertedValue = int.tryParse(value);
+             if (convertedValue != null) {
+               colorTemperatureRange.add(convertedValue);
+             }
+          } else if (value is int) {
+            colorTemperatureRange.add(value);
+          }
+        }
+      }
+    } catch (e) {
+      debugLog("WhiteBalance.fromJson error: $e");
+      // rethrow;
+    }
+
+    return WhiteBalance(
+      colorTemperature: colorTemperature,
+      whiteBalanceMode: whiteBalanceMode,
+      colorTemperatureRange: colorTemperatureRange,
+    );
   }
 }
 

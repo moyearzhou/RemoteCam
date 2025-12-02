@@ -4,12 +4,14 @@ class CameraControlsWidget extends StatelessWidget {
   final bool shotEnabled;
   final VoidCallback onShot;
   final Function(int) onSelfTimerChanged;
+  final Function(bool)? onOpenCamGallery;
 
   const CameraControlsWidget({
     super.key,
     required this.shotEnabled,
     required this.onShot,
     required this.onSelfTimerChanged,
+    required this.onOpenCamGallery,
   });
 
   @override
@@ -28,8 +30,16 @@ class CameraControlsWidget extends StatelessWidget {
               shape: BoxShape.circle,
               color: Colors.grey.withOpacity(0.3),
             ),
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              child: InkWell(
+                  onTap: () {
+                    _openCameraGallery(context);
+                  },
+              ),
+            ),
           ),
-          
           const SizedBox(width: 80),
           
           // 拍摄按钮（白色）
@@ -61,6 +71,10 @@ class CameraControlsWidget extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _openCameraGallery(BuildContext context) {
+    onOpenCamGallery?.call(true);
   }
 }
 

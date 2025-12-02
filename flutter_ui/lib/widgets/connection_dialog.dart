@@ -21,10 +21,6 @@ class ConnectionDialog extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
           decoration: BoxDecoration(
             color: const Color(0xff181818),
-            // border: Border.all(
-            //   color: Colors.white.withOpacity(0.2),
-            //   width: 1,
-            // ),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(

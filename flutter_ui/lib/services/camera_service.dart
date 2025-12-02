@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:sony_camera_remote/sony_camera_remote.dart';
 import 'package:app_settings/app_settings.dart';
+import 'package:sony_camera_remote/utils/my_logger.dart';
 
 /// 相机服务 - 使用纯 Dart 实现
 class CameraService {
@@ -16,7 +17,12 @@ class CameraService {
   final ValueNotifier<String> evValue = ValueNotifier<String>('-');
   final ValueNotifier<String> wbValue = ValueNotifier<String>('-');
   final ValueNotifier<String> focusValue = ValueNotifier<String>('-');
+
   final ValueNotifier<String> availableIso = ValueNotifier<String>('');
+  final ValueNotifier<List<String>> availableEVs = ValueNotifier([]);
+  final ValueNotifier<List<String>> availableApertures = ValueNotifier([]);
+  final ValueNotifier<List<String>> availableShutterSpeeds = ValueNotifier([]);
+  final ValueNotifier<List<WhiteBalance>> availableWhiteBalances = ValueNotifier([]);
 
   int _frameCount = 0;
   DateTime _lastFrameTime = DateTime.now();
@@ -117,6 +123,15 @@ class CameraService {
         _fetchExposureCompensation(),
         _fetchWhiteBalance(),
         _fetchFocusMode(),
+
+        // 获取所有可用的曝光参数
+        fetchAvailableIso(),
+        fetchAvailableExposureCompensation(),
+        fetchAvailableApertures(),
+        fetchAvailableShutterSpeed(),
+        fetchAvailableWhiteBalance(),
+        // fetchAvailableFocusMode(),
+
       ]);
     } catch (e) {
       debugPrint('Fetch exposure params error: $e');
@@ -132,12 +147,34 @@ class CameraService {
     }
   }
 
+  /// 获取可用的快门速度
+  Future<void> fetchAvailableShutterSpeed() async {
+    try {
+      final shutterSpeed = await _api.getAvailableShutterSpeed();
+      availableShutterSpeeds.value = shutterSpeed;
+      debugLog('fetchAvailableShutterSpeed: $shutterSpeed');
+    } catch (e) {
+      debugPrint('fetchAvailableShutterSpeed error: $e');
+    }
+  }
+
   Future<void> _fetchShutterSpeed() async {
     try {
       final speed = await _api.getShutterSpeed();
       shutterValue.value = speed;
     } catch (e) {
       debugPrint('Fetch shutter speed error: $e');
+    }
+  }
+
+  /// 获取可用光圈
+  Future<void> fetchAvailableApertures() async {
+    try {
+      final fList = await _api.getAvailableFNumber();
+      availableApertures.value = fList;
+      debugLog('fetchAvailableApertures: $fList');
+    } catch (e) {
+      debugPrint('fetchAvailableApertures error: $e');
     }
   }
 
@@ -150,22 +187,50 @@ class CameraService {
     }
   }
 
+  /// 获取曝光补偿
   Future<void> _fetchExposureCompensation() async {
     try {
       final ev = await _api.getExposureCompensation();
-      debugPrint('Fetch EV: $ev');
       evValue.value = ev;
+      debugLog('fetchExposureCompensation: $ev');
     } catch (e) {
-      debugPrint('Fetch EV error: $e');
+      debugPrint('fetchExposureCompensation error: $e');
     }
   }
 
+  /// 获取所有可用曝光补偿
+  /// 注意：这里获取的 EV格式类似：-2, 15, -15, 1
+  /// 这里详细参考SonyCameraRemote说明
+  Future<void> fetchAvailableExposureCompensation() async {
+    try {
+      final evs = await _api.getAvailableExposureCompensation();
+      debugLog('fetchAvailableExposureCompensation: $evs');
+      availableEVs.value = evs;
+    } catch (e) {
+      debugLog('fetchAvailableExposureCompensation error: $e');
+    }
+  }
+
+  /// 获取所有可用白平衡
+  /// [{colorTemperature: -1, whiteBalanceMode: Auto WB}, [{colorTemperatureRange: [], whiteBalanceMode: Auto WB}, {colorTemperatureRange: [], whiteBalanceMode: Daylight}, {colorTemperatureRange: [], whiteBalanceMode: Shade}, {colorTemperatureRange: [], whiteBalanceMode: Cloudy}, {colorTemperatureRange: [], whiteBalanceMode: Incandescent}, {colorTemperatureRange: [], whiteBalanceMode: Fluorescent: Warm White (-1)}, {colorTemperatureRange: [], whiteBalanceMode: Fluorescent: Cool White (0)}, {colorTemperatureRange: [], whiteBalanceMode: Fluorescent: Day White (+1)}, {colorTemperatureRange: [], whiteBalanceMode: Fluorescent: Daylight (+2)}, {colorTemperatureRange: [], whiteBalanceMode: Flash}, {colorTemperatureRange: [], whiteBalanceMode: Underwater Auto}, {colorTemperatureRange: [9900, 2500, 100], whiteBalanceMode: Color Temperature}, {colorTemperatureRange: [], whiteBalanceMode: Custom 1}, {colorTemperatureRange: [], whiteBalanceMode: Custom 2}]
+  Future<void> fetchAvailableWhiteBalance() async {
+    try {
+      final whiteBalance = await _api.getAvailableWhiteBalance();
+      debugLog('fetchAvailableWhiteBalance: $whiteBalance');
+      availableWhiteBalances.value = whiteBalance;
+    } catch (e) {
+      debugLog('fetchAvailableWhiteBalance error: $e');
+    }
+  }
+
+  /// 获取白平衡
   Future<void> _fetchWhiteBalance() async {
     try {
       final wb = await _api.getWhiteBalance();
-      wbValue.value = wb.toString();
+      wbValue.value = wb.whiteBalanceMode ?? "";
+      debugLog('fetchWhiteBalance: $wb');
     } catch (e) {
-      debugPrint('Fetch WB error: $e');
+      debugPrint('fetchWhiteBalance error: $e');
     }
   }
 
@@ -173,8 +238,9 @@ class CameraService {
     try {
       final focus = await _api.getFocusMode();
       focusValue.value = focus;
+      debugLog('fetchFocusMode: $focus');
     } catch (e) {
-      debugPrint('Fetch focus mode error: $e');
+      debugPrint('fetchFocusMode error: $e');
     }
   }
 
@@ -183,10 +249,12 @@ class CameraService {
     try {
       final isoList = await _api.getAvailableIsoSpeedRate();
       availableIso.value = isoList.join(', ');
+      debugLog('fetchAvailableIso: $isoList');
     } catch (e) {
-      debugPrint('Fetch available ISO error: $e');
+      debugPrint('fetchAvailableIso error: $e');
     }
   }
+
 
   /// 设置曝光补偿
   Future<void> setExposureCompensation(double value) async {

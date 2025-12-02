@@ -19,7 +19,7 @@ class ExposureParamsWidget extends StatelessWidget {
           _buildParamItem(
             'ISO',
             cameraService.isoValue,
-            onTap: () => _showIsoDialog(context),
+            onTap: () => _onSelectIso(context),
           ),
           _buildParamItem(
             'SHUTTER',
@@ -91,7 +91,8 @@ class ExposureParamsWidget extends StatelessWidget {
     );
   }
 
-  void _showIsoDialog(BuildContext context) async {
+  void _showParamDialog(BuildContext context) async {
+    var mode = "ISO";
     await cameraService.fetchAvailableIso();
     
     if (!context.mounted) return;
@@ -103,8 +104,9 @@ class ExposureParamsWidget extends StatelessWidget {
         backgroundColor: Colors.transparent,
         child: Container(
           padding: const EdgeInsets.all(32),
-          decoration: const BoxDecoration(
-            color: Colors.black,
+          decoration: BoxDecoration(
+            color: const Color(0xff181818),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: ValueListenableBuilder<String>(
             valueListenable: cameraService.isoValue,
@@ -116,9 +118,9 @@ class ExposureParamsWidget extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'ISO 设置',
-                        style: TextStyle(
+                      Text(
+                        "$mode 设置",
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
                           fontWeight: FontWeight.w300,
@@ -193,6 +195,7 @@ class ExposureParamsWidget extends StatelessWidget {
   void _showEvDialog(BuildContext context) {
     double currentEv = 0.0;
 
+
     showDialog(
       context: context,
       barrierColor: Colors.black.withOpacity(0.85),
@@ -200,8 +203,9 @@ class ExposureParamsWidget extends StatelessWidget {
         backgroundColor: Colors.transparent,
         child: Container(
           padding: const EdgeInsets.all(32),
-          decoration: const BoxDecoration(
-            color: Colors.black,
+          decoration: BoxDecoration(
+            color: const Color(0xff181818),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: StatefulBuilder(
             builder: (context, setState) {
@@ -307,6 +311,10 @@ class ExposureParamsWidget extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  _onSelectIso(BuildContext context) {
+    _showParamDialog(context);
   }
 }
 
